@@ -5,9 +5,17 @@ on:
     branches:
       - master
 
+# Let a running deployment finish before the next one starts.
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
 jobs:
-  deploy:
+  build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
     steps:
       # Checkout the code
       - uses: actions/checkout@v7.0.1
@@ -33,10 +41,25 @@ jobs:
         run: dotnet publish BlazorWasmApp1.csproj -o ../../public -p GHPages=true --nologo
         working-directory: ./SampleApps/BlazorWasmApp1
 
+      # Upload the site as an artifact for GitHub Pages
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v5.0.1
+        with:
+          path: public/wwwroot
+          # The sample site has pages and data whose names start with a dot.
+          include-hidden-files: true
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       # Deploy the site
       - name: Deploy
-        uses: peaceiris/actions-gh-pages@v4.1.0
-        with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_dir: public/wwwroot
-          force_orphan: true
+        id: deployment
+        uses: actions/deploy-pages@v5.0.1
